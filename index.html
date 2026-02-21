@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultimate PC Simülatörü - Deniz</title>
+    <style>
+        /* Genel Stiller */
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background-color: black; color: white; user-select: none; }
+        
+        /* Ekran Katmanları */
+        .screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
+        
+        /* Güç & BIOS */
+        #power-screen { display: flex; background: black; z-index: 9000; }
+        .power-btn { width: 80px; height: 80px; border-radius: 50%; border: 2px solid #333; background: #111; color: #fff; font-size: 30px; cursor: pointer; display: flex; justify-content: center; align-items: center; }
+        #bios-screen { background: #0000AA; font-family: monospace; padding: 20px; align-items: flex-start; justify-content: flex-start; z-index: 8000; font-size: 14px; }
+
+        /* Hesap Kurulumu & Kilit Ekranı */
+        #setup-user-screen { background: #0078d7; z-index: 7000; }
+        #lock-screen { background: url('https://images.unsplash.com/photo-1477346611705-65d1883cee1e?auto=format&fit=crop&w=1200&q=80') center/cover; z-index: 6000; }
+        .glass-box { background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 30px; border-radius: 15px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+        input { padding: 10px; border-radius: 5px; border: none; margin: 10px 0; width: 220px; text-align: center; font-size: 16px; }
+        button { padding: 10px 20px; cursor: pointer; border-radius: 5px; border: none; background: #0078d7; color: white; font-weight: bold; }
+
+        /* Masaüstü */
+        #desktop { background: linear-gradient(135deg, #1e3c72, #2a5298); display: none; padding: 10px; z-index: 100; flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+        .icon { width: 80px; margin: 10px; text-align: center; cursor: pointer; display: none; flex-direction: column; align-items: center; z-index: 110; }
+        .icon.visible { display: flex; }
+        .icon img { width: 45px; height: 45px; margin-bottom: 5px; pointer-events: none; }
+        .icon span { font-size: 12px; text-shadow: 1px 1px 2px black; pointer-events: none; }
+
+        /* Pencereler */
+        .window { position: absolute; width: 90%; height: 65%; top: 5%; left: 5%; background: #222; border: 1px solid #444; border-radius: 8px; display: none; flex-direction: column; overflow: hidden; z-index: 500; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .title-bar { background: #333; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .close-btn { color: #ff5f56; cursor: pointer; font-weight: bold; font-size: 20px; padding: 0 5px; }
+        .content { flex: 1; overflow: auto; background: #111; }
+
+        /* Görev Çubuğu & Başlat */
+        #taskbar { position: fixed; bottom: 0; width: 100%; height: 45px; background: rgba(0,0,0,0.85); backdrop-filter: blur(10px); display: flex; align-items: center; padding: 0 10px; z-index: 2000; border-top: 1px solid #333; }
+        .start-btn { width: 35px; height: 35px; background: #0078d7; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; }
+        #start-menu { position: fixed; bottom: 50px; left: 10px; width: 280px; height: auto; background: #222; border: 1px solid #444; border-radius: 8px; display: none; z-index: 2100; flex-direction: column; padding: 10px; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+        .start-item { padding: 12px; display: flex; align-items: center; border-radius: 5px; cursor: pointer; }
+        .start-item:hover { background: #333; }
+
+        /* CMD & Tarayıcı */
+        #cmd-content { background: black; color: #0f0; font-family: monospace; padding: 15px; height: 100%; font-size: 14px; }
+        #cmd-input { background: none; border: none; color: #0f0; width: 70%; outline: none; font-family: monospace; font-size: 14px; }
+        .browser-msg { color: white; text-align: center; padding: 40px; font-size: 18px; }
+
+        /* Mavi Ekran (BSOD) */
+        #bsod { background: #0000aa; color: white; padding: 50px; text-align: left; display: none; z-index: 10000; font-family: sans-serif; }
+    </style>
+</head>
+<body onclick="hideStartMenu(event)">
+
+    <div id="power-screen" class="screen">
+        <div class="power-btn" onclick="bootBios()">⏻</div>
+        <p style="margin-top:15px; color:#555;">Deniz, Başlatmak için dokun</p>
+    </div>
+
+    <div id="bios-screen" class="screen">
+        <div id="bios-text"></div>
+    </div>
+
+    <div id="setup-user-screen" class="screen">
+        <div class="glass-box">
+            <h2 style="margin-top:0;">Yeni Kullanıcı Kaydı</h2>
+            <input type="text" id="reg-user" placeholder="Adını Yaz (Örn: Deniz)"><br>
+            <input type="password" id="reg-pass" placeholder="Şifre Belirle"><br>
+            <button onclick="saveUser()">Sistemi Kur</button>
+        </div>
+    </div>
+
+    <div id="lock-screen" class="screen">
+        <div class="glass-box">
+            <h1 id="lock-clock" style="font-size: 48px; margin: 10px 0;">00:00</h1>
+            <h3 id="display-user">Kullanıcı</h3>
+            <input type="password" id="login-pass" placeholder="Şifre Girin"><br>
+            <button onclick="login()">Oturum Aç</button>
+        </div>
+    </div>
+
+    <div id="desktop" class="screen">
+        <div class="icon visible" onclick="openWin('cmd')">
+            <img src="https://cdn-icons-png.flaticon.com/512/900/900797.png">
+            <span>CMD</span>
+        </div>
+        <div class="icon visible" onclick="openWin('browser')">
+            <img src="https://cdn-icons-png.flaticon.com/512/888/888846.png">
+            <span>İnternet</span>
+        </div>
+        <div class="icon" id="icon-minecraft" onclick="alert('Minecraft Başlatılıyor...')">
+            <img src="https://cdn-icons-png.flaticon.com/512/5968/5968812.png">
+            <span>Minecraft</span>
+        </div>
+        <div class="icon" id="icon-discord" onclick="alert('Discord Başlatılıyor...')">
+            <img src="https://cdn-icons-png.flaticon.com/512/5968/5968756.png">
+            <span>Discord</span>
+        </div>
+    </div>
+
+    <div id="start-menu" onclick="event.stopPropagation()">
+        <div class="start-item" onclick="openWin('cmd')">💻 Komut İstemi</div>
+        <div class="start-item" onclick="openWin('browser')">🌍 İnternet Tarayıcısı</div>
+        <div style="border-top:1px solid #444; margin:10px 0;"></div>
+        <div class="start-item" onclick="systemCrash()" style="color:#ff5f56;">⚠️ System32'yi Sil (Çökert)</div>
+        <div class="start-item" onclick="location.reload()" style="background:#333; border-radius:5px;">🔄 Yeniden Başlat</div>
+    </div>
+
+    <div id="taskbar">
+        <div class="start-btn" onclick="toggleStart(event)">⊞</div>
+        <div id="desk-clock" style="margin-left:auto; font-size:14px; font-weight:bold;">00:00</div>
+    </div>
+
+    <div id="cmd-window" class="window">
+        <div class="title-bar"><span>Komut İstemi</span><span class="close-btn" onclick="closeWin('cmd')">×</span></div>
+        <div id="cmd-content">
+            <p>Deniz OS [Version 2.0.26]</p>
+            <p>Uygulama yüklemek için: <b>install minecraft</b> veya <b>install discord</b></p>
+            <div id="cmd-history"></div>
+            <span id="prompt">C:\Users\Deniz></span>
+            <input type="text" id="cmd-input" onkeydown="runCmd(event)" autocomplete="off">
+        </div>
+    </div>
+
+    <div id="browser-window" class="window">
+        <div class="title-bar"><span>Web Tarayıcısı</span><span class="close-btn" onclick="closeWin('browser')">×</span></div>
+        <div class="content">
+            <div class="browser-msg">
+                <h2 style="color:#0078d7;">Deniz Arama Motoru</h2>
+                <input type="text" placeholder="İnternette arayın..." style="width:80%; border:1px solid #444; background:#222; color:white;"><br>
+                <p style="font-size:14px; color:#888;">Güvenlik nedeniyle bazı siteler simülatör içinde engellenmiştir.</p>
+                <button onclick="alert('Aranıyor...')">Ara</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bsod" class="screen">
+        <h1 style="font-size:100px;">:(</h1>
+        <h2>Bilgisayarınız bir sorunla karşılaştı.</h2>
+        <p>Hata: CRITICAL_PROCESS_DIED (System32_Missing)</p>
+        <p>Tamamlanıyor: <span id="crash-percent">0</span>%</p>
+    </div>
+
+    <script>
+        let userData = { name: "Deniz", pass: "1234" };
+
+        // BIOS Başlatma
+        function bootBios() {
+            document.getElementById('power-screen').style.display = 'none';
+            const bios = document.getElementById('bios-screen');
+            bios.style.display = 'flex';
+            const logs = [
+                "Deniz BIOS v2.0 Loading...",
+                "CPU: Octa-Core Processor @ 4.2GHz",
+                "Memory: 16384MB OK",
+                "SATA1: 1TB SSD Found",
+                "Booting from Partition 0...",
+                "Starting Deniz OS..."
+            ];
+            let i = 0;
+            const interval = setInterval(() => {
+                if(i < logs.length) {
+                    document.getElementById('bios-text').innerHTML += `<p>> ${logs[i]}</p>`;
+                    i++;
+                } else {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        bios.style.display = 'none';
+                        document.getElementById('setup-user-screen').style.display = 'flex';
+                    }, 800);
+                }
+            }, 400);
+        }
+
+        // Hesap Kaydetme
+        function saveUser() {
+            const u = document.getElementById('reg-user').value;
+            const p = document.getElementById('reg-pass').value;
+            if(u && p) {
+                userData.name = u;
+                userData.pass = p;
+                document.getElementById('display-user').innerText = u;
+                document.getElementById('setup-user-screen').style.display = 'none';
+                document.getElementById('lock-screen').style.display = 'flex';
+                startTime();
+            } else {
+                alert("Lütfen tüm alanları doldur!");
+            }
+        }
+
+        // Giriş Yapma
+        function login() {
+            if(document.getElementById('login-pass').value === userData.pass) {
+                document.getElementById('lock-screen').style.display = 'none';
+                document.getElementById('desktop').style.display = 'flex';
+            } else {
+                alert("Hatalı Şifre!");
+            }
+        }
+
+        // CMD İşlemleri
+        function runCmd(e) {
+            if(e.key === 'Enter') {
+                const input = e.target.value.trim().toLowerCase();
+                const hist = document.getElementById('cmd-history');
+                hist.innerHTML += `<div>C:\\Users\\${userData.name}> ${input}</div>`;
+                
+                if(input.startsWith('install ')) {
+                    let app = input.split(' ')[1];
+                    if(app === 'minecraft' || app === 'discord') {
+                        hist.innerHTML += `<div style="color:yellow">Paketler indiriliyor...</div>`;
+                        setTimeout(() => {
+                            document.getElementById('icon-' + app).classList.add('visible');
+                            hist.innerHTML += `<div style="color:lime">${app}.exe başarıyla kuruldu!</div>`;
+                        }, 1500);
+                    } else {
+                        hist.innerHTML += `<div style="color:red">Hata: '${app}' deposunda bulunamadı.</div>`;
+                    }
+                } else if(input === 'system32 delete' || input === 'del system32') {
+                    systemCrash();
+                } else if(input === 'cls') {
+                    hist.innerHTML = '';
+                } else if(input !== '') {
+                    hist.innerHTML += `<div>'${input}' geçerli bir komut değil.</div>`;
+                }
+                
+                e.target.value = '';
+                document.getElementById('cmd-content').scrollTop = document.getElementById('cmd-content').scrollHeight;
+            }
+        }
+
+        // Başlat Menüsü Yönetimi
+        function toggleStart(event) {
+            event.stopPropagation();
+            const m = document.getElementById('start-menu');
+            m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function hideStartMenu(event) {
+            document.getElementById('start-menu').style.display = 'none';
+        }
+
+        // Pencere Yönetimi
+        function openWin(id) {
+            document.getElementById(id + '-window').style.display = 'flex';
+            document.getElementById('start-menu').style.display = 'none';
+            if(id === 'cmd') setTimeout(() => document.getElementById('cmd-input').focus(), 100);
+        }
+
+        function closeWin(id) {
+            document.getElementById(id + '-window').style.display = 'none';
+        }
+
+        // Çökertme (BSOD)
+        function systemCrash() {
+            document.querySelectorAll('.screen, .window, #taskbar, #start-menu').forEach(el => el.style.display = 'none');
+            const bsod = document.getElementById('bsod');
+            bsod.style.display = 'block';
+            let p = 0;
+            const interval = setInterval(() => {
+                p += Math.floor(Math.random() * 7);
+                if(p >= 100) {
+                    p = 100;
+                    clearInterval(interval);
+                    setTimeout(() => location.reload(), 3000);
+                }
+                document.getElementById('crash-percent').innerText = p;
+            }, 150);
+        }
+
+        // Saat Fonksiyonu
+        function startTime() {
+            setInterval(() => {
+                const now = new Date();
+                const time = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+                document.getElementById('lock-clock').innerText = time;
+                document.getElementById('desk-clock').innerText = time;
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
